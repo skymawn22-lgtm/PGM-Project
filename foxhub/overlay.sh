@@ -25,4 +25,9 @@ cat > "$RES/values/foxhub_colors.xml" <<'X'
     <color name="foxhub_bg">#2A0628</color>
 </resources>
 X
+# Banners + logo + patches de código
+mkdir -p "$GN/app/src/main/java/app/gamenative/foxhub"
+cp "$FX/FoxHubBanners.kt" "$GN/app/src/main/java/app/gamenative/foxhub/FoxHubBanners.kt"
+cp "$FX/foxhub_logo.png" "$RES/drawable-nodpi/foxhub_logo.png"
+python3 "$FX/patch.py" "$GN"
 echo "FoxHUB overlay aplicado"
