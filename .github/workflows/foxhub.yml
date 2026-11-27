@@ -1,0 +1,68 @@
+name: Build FoxHUB (GameNative)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'foxhub/**'
+      - '.github/workflows/foxhub.yml'
+permissions:
+  contents: write
+env:
+  GN_REPO: https://github.com/utkarshdalal/GameNative
+  GN_SHA: 02d2e88e7519f2831f63bcfe946f1cd0629157c0
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          df -h /
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /mnt/swapfile.ci
+          sudo chmod 600 /mnt/swapfile.ci
+          sudo mkswap /mnt/swapfile.ci
+          sudo swapon /mnt/swapfile.ci
+      - name: Fetch GameNative (pinned commit)
+        run: |
+          mkdir -p "$RUNNER_TEMP/gn" && cd "$RUNNER_TEMP/gn"
+          git init -q . && git remote add origin "$GN_REPO"
+          git fetch --depth 1 origin "$GN_SHA"
+          git checkout -q FETCH_HEAD
+          git submodule update --init --recursive iq80-leveldb/upstream snappy-java/upstream
+      - name: Apply FoxHUB branding
+        run: bash foxhub/overlay.sh "$RUNNER_TEMP/gn" "$GITHUB_WORKSPACE/foxhub"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Inject build properties
+        run: |
+          cat > "$RUNNER_TEMP/gn/local.properties" <<EOF
+          POSTHOG_API_KEY=dummy
+          POSTHOG_HOST=https://us.i.posthog.com
+          EOF
+      - name: Install SDK pieces
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" --install "build-tools;34.0.0" >/dev/null
+      - name: Build APK
+        working-directory: ${{ runner.temp }}/gn
+        run: ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleLegacyDebug --no-daemon
+      - name: Collect APK
+        run: |
+          APK=$(find "$RUNNER_TEMP/gn/app/build/outputs/apk" -name "*.apk" | head -1)
+          echo "APK=$APK"; ls -la "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/FoxHUB.apk"
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: foxhub-${{ github.run_number }}
+          name: FoxHUB (GameNative) #${{ github.run_number }}
+          body: Build de teste baseado no GameNative (GPL-3.0), commit ${{ env.GN_SHA }}.
+          files: FoxHUB.apk
