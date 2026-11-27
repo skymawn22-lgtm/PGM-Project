@@ -3,7 +3,7 @@ package app.mobilepcgaming
 import android.app.Application
 import android.content.Context
 import android.net.Uri
-import androidx.browser.customtabs.CustomTabsIntent
+import android.webkit.CookieManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,12 +39,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         history = store.history().reversed()
     }
 
-    fun startLogin(ctx: Context) {
+    var loginOpen by mutableStateOf(false)
+        private set
+
+    fun startLogin() {
         message = null
-        CustomTabsIntent.Builder().build().launchUrl(ctx, SteamAuth.loginUri())
+        loginOpen = true
     }
 
-    fun handleSteamCallback(uri: Uri) {
+    /** Chamado pela tela de login: uri = resposta da Steam, null = usuário fechou. */
+    fun onLoginResult(uri: Uri?) {
+        loginOpen = false
+        if (uri != null) handleSteamCallback(uri)
+    }
+
+    private fun handleSteamCallback(uri: Uri) {
         viewModelScope.launch {
             busy = true
             val id = SteamAuth.verify(uri)
@@ -109,6 +118,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logout() {
         store.clearAccount()
+        try { CookieManager.getInstance().removeAllCookies(null) } catch (_: Exception) {}
         steamId = null
         apiKey = ""
         ownership = -1

@@ -14,7 +14,8 @@ const val COTL_NAME = "Cult of the Lamb"
 /** Login via Steam OpenID 2.0 (mecanismo oficial). A senha é digitada só no site da Steam. */
 object SteamAuth {
     private const val ENDPOINT = "https://steamcommunity.com/openid/login"
-    const val RETURN_TO = "mpcg://steam-callback"
+    /** Endereço https interceptado dentro do WebView; nunca é carregado de fato. */
+    const val RETURN_TO = "https://skymawn22-lgtm.github.io/PGM-Project/steam-callback"
     private val idRegex = Regex("^https://steamcommunity\\.com/openid/id/(\\d{17})$")
 
     fun loginUri(): Uri = Uri.parse(ENDPOINT).buildUpon()
