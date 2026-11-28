@@ -1,0 +1,17 @@
+name: Probe downloads
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe GameNative file hosts
+        run: |
+          for u in \
+            https://downloads.gamenative.app/proton-9.0-arm64ec.txz \
+            https://pub-9fcd5294bd0d4b85a9d73615bf98f3b5.r2.dev/proton-9.0-arm64ec.txz \
+            https://downloads.gamenative.app/imagefs_bionic.txz \
+            https://downloads.gamenative.app/component-manifest.json \
+            https://downloads.gamenative.app/container_files/proton-9.0-arm64ec_container_pattern.tzst ; do
+            echo "== $u"
+            curl -sIL -m 30 -A "okhttp/4.12.0" "$u" | grep -iE "^HTTP|content-length|accept-ranges|server|location" || echo "falhou"
+          done
